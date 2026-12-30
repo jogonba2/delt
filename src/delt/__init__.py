@@ -2,10 +2,15 @@
 
 from delt.calibrators import BetaCalibrator, Calibrator, get_calibrator
 from delt.encoders import (
+    AudioEncoder,
     ClapEncoder,
     ClipEncoder,
+    Encoder,
+    ImageEncoder,
     SentenceTransformerEncoder,
     SiglipEncoder,
+    TextEncoder,
+    VideoEncoder,
     XclipEncoder,
     get_encoder,
 )
@@ -28,19 +33,20 @@ from delt.teachers import (
 )
 
 __all__ = [
-    # Pipelines
     "AudioPipeline",
-    # Calibrators
     "BetaCalibrator",
     "Calibrator",
     "get_calibrator",
-    # Encoders
+    "AudioEncoder",
+    "ImageEncoder",
+    "TextEncoder",
+    "VideoEncoder",
+    "Encoder",
     "ClapEncoder",
     "ClipEncoder",
     "EmbeddingPipeline",
     "EncoderPipeline",
     "ImagePipeline",
-    # Teachers
     "JevTextTeacher",
     "LLMSpanTextTeacher",
     "LLMTextTeacher",

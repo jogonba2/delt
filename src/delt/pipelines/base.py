@@ -18,7 +18,7 @@ from delt.defaults import (
     EMBEDDINGS_FILENAME,
     INFO_FILENAME,
 )
-from delt.encoders import get_encoder
+from delt.encoders import Encoder, get_encoder
 from delt.evaluate import evaluate as compute_metrics
 from delt.predict import predict, predict_proba
 from delt.train import label_tuning, label_tuning_cv
@@ -389,6 +389,7 @@ class EncoderPipeline(EmbeddingPipeline):
         encoder_class: str,
         label_verbalizations: dict[str, str],
         prompt_template: str,
+        encoder: Encoder = None,
     ) -> None:
         """
         Initialize an encoder-based pipeline.
@@ -398,19 +399,23 @@ class EncoderPipeline(EmbeddingPipeline):
             encoder_class (str): encoder class to be instantiated with `delt.encoders.get_encoder`.
             label_verbalizations (dict[str, str]): verbalizations of the labels, e.g. {"positive": "very cool!", "negative": "horrible"}
             prompt_template (str): template to format label verbalizations, e.g., "This text is {}" being instantiated as "This text is very cool!".
+            encoder (Encoder): an instantiated encoder. If None, it is instantiated from `encoder_name` and `encoder_class`.
 
         """
         prompts = format_prompt(label_verbalizations, prompt_template)
-        encoder = get_encoder(encoder_class, encoder_name)
 
-        self.encoder = encoder
+        if encoder is not None:
+            self.encoder = encoder
+        else:
+            self.encoder = get_encoder(encoder_class, encoder_name)
+
         self.encoder_name = encoder_name
         self.encoder_class = encoder_class
         self.label_verbalizations = label_verbalizations
         self.prompt_template = prompt_template
 
         super().__init__(
-            label_embeddings=encoder.get_text_embeddings(prompts),
+            label_embeddings=self.encoder.get_text_embeddings(prompts),
             label_names=list(label_verbalizations),
         )
 

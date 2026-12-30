@@ -2,11 +2,11 @@
 
 from typing import Any
 
-from delt.encoders.audio import ClapEncoder, GlapEncoder
+from delt.encoders.audio import AudioEncoder, ClapEncoder, GlapEncoder
 from delt.encoders.base import Encoder
-from delt.encoders.image import ClipEncoder, SiglipEncoder
-from delt.encoders.text import SentenceTransformerEncoder
-from delt.encoders.video import XclipEncoder
+from delt.encoders.image import ClipEncoder, ImageEncoder, SiglipEncoder
+from delt.encoders.text import SentenceTransformerEncoder, TextEncoder
+from delt.encoders.video import VideoEncoder, XclipEncoder
 
 REGISTRY: dict[str, type[Encoder]] = {
     "glap": GlapEncoder,
@@ -41,12 +41,16 @@ def get_encoder(class_name: str, *args: Any, **kwargs: Any) -> Encoder:
 
 
 __all__ = [
+    "AudioEncoder",
     "ClapEncoder",
     "ClipEncoder",
     "Encoder",
     "GlapEncoder",
+    "ImageEncoder",
     "SentenceTransformerEncoder",
     "SiglipEncoder",
+    "TextEncoder",
+    "VideoEncoder",
     "XclipEncoder",
     "get_encoder",
 ]

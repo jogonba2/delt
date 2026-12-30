@@ -441,6 +441,95 @@ The output directory contains:
 - `label_embeddings.safetensors`: the `label_embeddings` and `logit_scale` tensors, loadable with `safetensors.torch.load_file`.
 - `model.json`: the label names, the training information (hyperparameters, number of samples, training time, loss), the validation performance (accuracy, expected calibration error, macro/weighted F1 and metrics per label), the calibrator (if `calibrate` was used), and, any other information required to rebuild the pipeline. 
 
+# ➕ Adding a new encoder
+
+To add an encoder to `delt` so that other users can benefit from your implementation, follow these steps:
+
+1. Choose the modality you want to add the encoder to, e.g., `text`. Inside that modality's folder, create a new subpackage, e.g., `custom_encoder`, containing at least an `__init__.py` file and an `encoder.py` file with a class that implements your encoder's logic.
+2. Implement your encoder, using [src/delt/encoders/text/sentence_transformer/sentence_transformer.py](src/delt/encoders/text/sentence_transformer/sentence_transformer.py) as a reference. Your class must inherit from the base encoder of your modality ([src/delt/encoders/text/base.py](src/delt/encoders/text/base.py) in this example) and implement the following:
+    - `encoder`: instantiates the checkpoint for your encoder and freezes its weights.
+    - `get_text_embeddings`: computes text embeddings with your encoder.
+    - `get_token_embeddings`: computes token embeddings with your encoder.
+3. Import the class in your subpackage's `__init__.py` so that it can be imported from other subpackages.
+4. Do the same in [src/delt/encoders/\_\_init\_\_.py](src/delt/encoders/__init__.py), and add your new class to `REGISTRY` under a name of your choice.
+
+> [!IMPORTANT]  
+> Other modalities require different methods. For example, image encoders must implement `get_text_embeddings` and `get_image_embeddings`, while audio encoders must implement `get_audio_embeddings`. Some encoders also need a specific processor, e.g., to resample audio to a different sampling rate. In that case, override `processor`, which instantiates the processor for your encoder.
+
+If you prefer to keep your encoder outside `delt` for internal use, you can follow the same abstractions and pass the encoder to the pipeline of your modality:
+
+```python
+import torch
+from delt import TextPipeline
+from delt.encoders import TextEncoder
+
+
+class RandomEncoder(TextEncoder):
+    """ A random encoder to be used in the `TextPipeline` """
+    def __init__(
+        self,
+    ) -> None:
+        super().__init__(
+            encoder_name="dummy",
+            normalize_embeddings=True,
+        )
+
+    @property
+    def encoder(self):
+        if self._encoder is None:
+            self._encoder = lambda batch: torch.rand((len(batch), 16))
+        # Freeze params here to prevent finetuning the encoder
+        return self._encoder
+
+    @property
+    def processor(self):
+        if self._processor is None:
+            self._processor = lambda batch: [1] * len(batch)
+        return self._processor
+
+    def get_text_embeddings(self, texts: list[str], batch_size: int = 8):
+        output = []
+        for i in range(0, len(texts), batch_size):
+            features = self.processor(texts[i: i+batch_size])
+            output.append(self.encoder(features))
+        return torch.vstack(output)
+
+    def get_token_embeddings(self, texts: list[str], batch_size: int = 8):
+        # We skip this on purpose 
+        ...
+
+# Instantiate the pipeline
+label_verbalizations = {
+    "positive": "really positive",
+    "negative": "really negative",
+}
+prompt_template = "This text is {}"
+pipeline = TextPipeline(
+    None, None, label_verbalizations, prompt_template, encoder=RandomEncoder()
+)
+
+# Zero-shot prediction
+test_texts = ["I don't like you"]
+preds = pipeline.predict(test_texts, batch_size=8)
+
+# Label-tuning training
+training_texts = ["I'm happy", "I'm sad", "You're strong", "I hate you."]
+training_truths = ["positive", "negative", "positive", "negative"]
+training_output = pipeline.fit(training_texts, training_truths)
+
+# Calibrate
+calibration_texts = ["You are soooo good", "You are soooo bad"]
+calibration_truths = ["positive", "negative"]
+calibrator = pipeline.calibrate(calibration_texts, calibration_truths)
+
+# Predict after training
+preds = pipeline.predict(test_texts, batch_size=8)
+
+# Evaluate
+test_truths = ["negative"]
+results = pipeline.evaluate(test_texts, test_truths, batch_size=8)
+```
+
 # 🖥 User Interface
 
 `delt` ships with a lightweight Streamlit application for experimentation.
